@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#667eea">
+    <link rel="manifest" href="/manifest.json">
+    <title>历史记录 - AI英语表达训练</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .record-card {
+            transition: all 0.2s ease;
+        }
+        .record-card:active {
+            transform: scale(0.98);
+        }
+        .score-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            font-weight: 600;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+        }
+        .loading-spinner {
+            border: 3px solid rgba(102, 126, 234, 0.3);
+            border-top-color: #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="gradient-bg py-6 px-4">
+        <div class="max-w-2xl mx-auto">
+            <div class="flex items-center justify-between mb-4">
+                <button onclick="goBack()" class="text-white/80 hover:text-white flex items-center gap-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                    </svg>
+                    返回
+                </button>
+                <h1 class="text-xl font-bold text-white">历史记录</h1>
+                <div class="w-16"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-2xl mx-auto px-4 py-6 -mt-4">
+        <div id="loadingState" class="flex justify-center items-center py-20">
+            <div class="loading-spinner"></div>
+        </div>
+
+        <div id="emptyState" class="hidden bg-white rounded-2xl shadow-lg empty-state">
+            <div class="text-6xl mb-4">📝</div>
+            <h3 class="text-xl font-semibold text-gray-700 mb-2">暂无记录</h3>
+            <p class="text-gray-500 mb-6">开始你的第一次英语表达训练吧</p>
+            <button onclick="goToIndex()" class="gradient-bg text-white px-6 py-3 rounded-xl font-medium">
+                开始训练
+            </button>
+        </div>
+
+        <div id="recordsList" class="space-y-4"></div>
+
+        <div id="errorState" class="hidden bg-white rounded-2xl shadow-lg p-6 text-center">
+            <div class="text-4xl mb-4">😔</div>
+            <h3 class="text-lg font-semibold text-gray-700 mb-2">加载失败</h3>
+            <p class="text-gray-500 mb-4" id="errorText">请检查网络连接</p>
+            <button onclick="loadHistory()" class="gradient-bg text-white px-6 py-3 rounded-xl font-medium">
+                重试
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const API_BASE = isLocalhost ? 'http://localhost:8000' : '';
+
+        function goBack() {
+            window.location.href = 'index.html';
+        }
+
+        function goToIndex() {
+            window.location.href = 'index.html';
+        }
+
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            const now = new Date();
+            const diffMs = now - date;
+            const diffMins = Math.floor(diffMs / 60000);
+            const diffHours = Math.floor(diffMs / 3600000);
+            const diffDays = Math.floor(diffMs / 86400000);
+
+            if (diffMins < 1) return '刚刚';
+            if (diffMins < 60) return `${diffMins}分钟前`;
+            if (diffHours < 24) return `${diffHours}小时前`;
+            if (diffDays < 7) return `${diffDays}天前`;
+
+            return `${date.getMonth() + 1}/${date.getDate()} ${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function getScenarioLabel(scenario) {
+            const map = {
+                'ielts': 'IELTS',
+                'interview': '面试',
+                'daily': '日常'
+            };
+            return map[scenario] || scenario;
+        }
+
+        function parseListField(str) {
+            try {
+                if (str.startsWith('[')) {
+                    return JSON.parse(str);
+                }
+                return [str];
+            } catch {
+                return [str];
+            }
+        }
+
+        function viewRecord(recordId) {
+            window.location.href = `result.html?record_id=${recordId}`;
+        }
+
+        async function loadHistory() {
+            const loadingState = document.getElementById('loadingState');
+            const emptyState = document.getElementById('emptyState');
+            const recordsList = document.getElementById('recordsList');
+            const errorState = document.getElementById('errorState');
+
+            loadingState.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+            recordsList.innerHTML = '';
+            errorState.classList.add('hidden');
+
+            try {
+                const response = await fetch(`${API_BASE}/history?limit=50`);
+
+                if (!response.ok) {
+                    throw new Error('获取历史记录失败');
+                }
+
+                const data = await response.json();
+                loadingState.classList.add('hidden');
+
+                if (!data.records || data.records.length === 0) {
+                    emptyState.classList.remove('hidden');
+                    return;
+                }
+
+                emptyState.classList.add('hidden');
+                recordsList.innerHTML = data.records.map((record, index) => {
+                    const issues = parseListField(record.issues);
+                    const suggestions = parseListField(record.suggestions);
+
+                    return `
+                        <div class="record-card bg-white rounded-2xl shadow-lg p-5 fade-in cursor-pointer"
+                             onclick="viewRecord(${record.id})"
+                             style="animation-delay: ${index * 50}ms">
+                            <div class="flex justify-between items-start mb-3">
+                                <div class="flex-1">
+                                    <p class="text-gray-800 line-clamp-2 mb-2">${escapeHtml(record.text)}</p>
+                                    <div class="flex items-center gap-2 text-xs text-gray-400">
+                                        <span>${getScenarioLabel(record.scenario)}</span>
+                                        <span>·</span>
+                                        <span>${formatDate(record.created_at)}</span>
+                                    </div>
+                                </div>
+                                <div class="score-badge ml-3">
+                                    ${record.score.toFixed(1)}
+                                </div>
+                            </div>
+                            ${issues.length > 0 ? `
+                                <div class="text-xs text-red-500 truncate">
+                                    问题: ${issues[0]}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('');
+
+            } catch (error) {
+                loadingState.classList.add('hidden');
+                errorState.classList.remove('hidden');
+                document.getElementById('errorText').textContent = error.message;
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        loadHistory();
+    </script>
+</body>
+</html>

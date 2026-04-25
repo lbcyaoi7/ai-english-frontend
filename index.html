@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#667eea">
+    <link rel="manifest" href="/manifest.json">
+    <title>AI英语表达训练</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .card-shadow {
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        textarea:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+        .scenario-option {
+            transition: all 0.2s ease;
+        }
+        .scenario-option:hover {
+            transform: scale(1.02);
+        }
+        .loading-spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 3px solid white;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="gradient-bg py-8 px-4">
+        <div class="max-w-2xl mx-auto">
+            <div class="text-center text-white mb-8">
+                <h1 class="text-3xl font-bold mb-2">✨ AI英语表达训练</h1>
+                <p class="text-white/80 text-sm">写一句 → AI反馈 → 优化表达</p>
+            </div>
+
+            <div class="bg-white rounded-2xl card-shadow p-6 fade-in">
+                <div class="mb-6">
+                    <label class="block text-gray-700 text-sm font-semibold mb-3">选择场景</label>
+                    <div class="grid grid-cols-3 gap-3">
+                        <button type="button" onclick="selectScenario('ielts')" id="btn-ielts"
+                            class="scenario-option py-3 px-4 rounded-xl border-2 border-gray-200 text-center transition-all">
+                            <div class="text-2xl mb-1">📝</div>
+                            <div class="text-sm font-medium text-gray-700">IELTS写作</div>
+                        </button>
+                        <button type="button" onclick="selectScenario('interview')" id="btn-interview"
+                            class="scenario-option py-3 px-4 rounded-xl border-2 border-gray-200 text-center transition-all">
+                            <div class="text-2xl mb-1">💼</div>
+                            <div class="text-sm font-medium text-gray-700">面试英语</div>
+                        </button>
+                        <button type="button" onclick="selectScenario('daily')" id="btn-daily"
+                            class="scenario-option py-3 px-4 rounded-xl border-2 border-gray-200 text-center transition-all">
+                            <div class="text-2xl mb-1">💬</div>
+                            <div class="text-sm font-medium text-gray-700">日常对话</div>
+                        </button>
+                    </div>
+                    <input type="hidden" id="scenario" value="ielts">
+                </div>
+
+                <div class="mb-6">
+                    <label for="inputText" class="block text-gray-700 text-sm font-semibold mb-3">
+                        输入你想表达的英文
+                    </label>
+                    <textarea id="inputText" rows="4"
+                        class="w-full px-4 py-3 rounded-xl border-2 border-gray-200 text-gray-700 placeholder-gray-400 resize-none"
+                        placeholder="例如：I think smartphones are very useful in our daily life..."></textarea>
+                    <div class="flex justify-between items-center mt-2">
+                        <span class="text-xs text-gray-400">建议输入1-2句话</span>
+                        <span id="charCount" class="text-xs text-gray-400">0/500</span>
+                    </div>
+                </div>
+
+                <button id="submitBtn" onclick="analyzeText()"
+                    class="btn-primary w-full py-4 rounded-xl text-white font-semibold text-lg">
+                    <span id="btnText">开始分析</span>
+                    <span id="loadingSpinner" class="loading-spinner hidden mx-auto"></span>
+                </button>
+
+                <div id="errorMsg" class="hidden mt-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm"></div>
+            </div>
+
+            <div class="mt-6 flex justify-center gap-4">
+                <button onclick="goToHistory()" class="text-white/80 hover:text-white text-sm flex items-center gap-1">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    历史记录
+                </button>
+            </div>
+
+            <div class="text-center text-white/60 text-xs mt-4">
+                <p>AI辅助学习 · 提升表达能力</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const API_BASE = isLocalhost ? 'http://localhost:8000' : '';
+
+        let selectedScenario = 'ielts';
+
+        function selectScenario(scenario) {
+            selectedScenario = scenario;
+            document.getElementById('scenario').value = scenario;
+
+            ['ielts', 'interview', 'daily'].forEach(s => {
+                const btn = document.getElementById(`btn-${s}`);
+                if (s === scenario) {
+                    btn.classList.remove('border-gray-200');
+                    btn.classList.add('border-purple-500', 'bg-purple-50');
+                } else {
+                    btn.classList.add('border-gray-200');
+                    btn.classList.remove('border-purple-500', 'bg-purple-50');
+                }
+            });
+        }
+
+        const textarea = document.getElementById('inputText');
+        const charCount = document.getElementById('charCount');
+
+        textarea.addEventListener('input', function() {
+            const len = this.value.length;
+            charCount.textContent = `${len}/500`;
+            if (len > 500) {
+                charCount.classList.add('text-red-500');
+            } else {
+                charCount.classList.remove('text-red-500');
+            }
+        });
+
+        async function analyzeText() {
+            const text = textarea.value.trim();
+            const errorMsg = document.getElementById('errorMsg');
+            const submitBtn = document.getElementById('submitBtn');
+            const btnText = document.getElementById('btnText');
+            const loadingSpinner = document.getElementById('loadingSpinner');
+
+            errorMsg.classList.add('hidden');
+
+            if (!text) {
+                errorMsg.textContent = '请输入要分析的英文句子';
+                errorMsg.classList.remove('hidden');
+                return;
+            }
+
+            if (text.length > 500) {
+                errorMsg.textContent = '输入内容过长，请控制在500字以内';
+                errorMsg.classList.remove('hidden');
+                return;
+            }
+
+            submitBtn.disabled = true;
+            btnText.classList.add('hidden');
+            loadingSpinner.classList.remove('hidden');
+
+            try {
+                const response = await fetch(`${API_BASE}/analyze`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        text: text,
+                        scenario: selectedScenario
+                    })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.detail || '分析失败');
+                }
+
+                const result = await response.json();
+
+                sessionStorage.setItem('analysisResult', JSON.stringify(result));
+                sessionStorage.setItem('inputText', text);
+                sessionStorage.setItem('scenario', selectedScenario);
+
+                window.location.href = 'result.html';
+
+            } catch (error) {
+                errorMsg.textContent = error.message || '网络错误，请检查后端服务是否启动';
+                errorMsg.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                btnText.classList.remove('hidden');
+                loadingSpinner.classList.add('hidden');
+            }
+        }
+
+        function goToHistory() {
+            window.location.href = 'history.html';
+        }
+
+        selectScenario('ielts');
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js')
+                .then(reg => console.log('Service Worker registered'))
+                .catch(err => console.log('Service Worker registration failed:', err));
+        }
+    </script>
+</body>
+</html>
